@@ -1,0 +1,199 @@
+@use "../config/variables.module.scss" as vars;
+@use "sass:math";
+
+.logoContainer {
+  text-align: center;
+  padding: 20px 0;
+  .logo {
+    max-width: 180px;
+  }
+}
+
+.sidebar {
+  width: 25%;
+  height: 100vh;
+  position: fixed;
+  top: 0;
+  left: 0;
+  background: vars.$secondary-color;
+  color: vars.$white;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  transition: transform 0.3s ease-in-out;
+  z-index: 1000;
+
+  h3 {
+    margin: 1.5rem 0 1rem 10px;
+    font-size: 0.9rem;
+    text-transform: uppercase;
+    color: rgba(vars.$white, 0.6);
+  }
+
+  ul {
+    list-style: none;
+    padding: 0;
+
+    li {
+      cursor: pointer;
+      padding: 12px 10px;
+      display: flex; 
+      align-items: center;
+      position: relative;
+      width: 100%;
+      transition: all 0.3s ease;
+      border-radius: 4px;
+
+      // --- CAMBIO CLAVE AQUÍ ---
+      // Si es un dropdownContainer, quitamos el hover general del LI
+      &.dropdownContainer {
+        flex-direction: column; 
+        align-items: flex-start; 
+        padding: 0; 
+        
+        // Eliminamos el background-color global al hacer hover
+        &:hover {
+          background-color: transparent; 
+          color: inherit; // Que no cambie el color de todo el texto
+        }
+
+        // Solo el fondo cuando está abierto
+        &.open {
+          background-color: rgba(vars.$white, 0.05); 
+        }
+      }
+
+      // Este hover solo afectará a los LI que NO son dropdown (Inicio, Estadísticas, etc.)
+      &:not(.dropdownContainer):hover {
+        color: vars.$primary-color;
+        background-color: vars.$secondary-color-hover;
+      }
+    }
+  }
+
+
+// AHORA el hover se lo damos SOLO al título del colegio
+.dropdownToggle {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 12px 10px; 
+  cursor: pointer;
+  transition: all 0.3s ease;
+  border-radius: 4px;
+
+  &:hover {
+    background-color: vars.$secondary-color-hover;
+    color: vars.$primary-color;
+  }
+}
+
+  .dropdownMenu {
+    list-style: none;
+    width: 100%;
+    padding: 0; // MUY IMPORTANTE: padding 0 para que no sobre espacio
+    margin: 0;
+    background: vars.$secondary-color-hover;
+    
+    li {
+      width: 100%;
+      padding: 10px 10px 10px 45px; // Padding controlado
+      margin: 0;
+      line-height: 1.2;
+      display: flex;
+      align-items: center;
+
+      &:hover {
+        background-color: vars.$primary-color !important;
+        color: vars.$white !important;
+      }
+  
+      &:last-child {
+        padding-bottom: 10px; // Solo el último asegura el cierre
+      }
+    }
+  }
+
+  .logoutButton {
+    margin-top: auto;
+    padding: 10px;
+    background: transparent;
+    border: 1px solid vars.$primary-color;
+    color: vars.$white;
+    cursor: pointer;
+    transition: 0.3s;
+    &:hover {
+      background: vars.$primary-color;
+    }
+  }
+} // <--- AQUÍ CIERRA .sidebar
+
+// Estilos globales de soporte
+.hamburger {
+  display: none;
+}
+
+.overlay {
+  display: none;
+}
+
+.icons {
+  font-size: 14px;
+  margin-right: 12px;
+  width: 20px;
+  text-align: center;
+}
+
+/* MÓVIL (768px o menos) */
+@media (max-width: 768px) {
+
+  .mainContent { // Usa la clase que envuelve tus formularios/tablas
+    padding-top: 70px; // Esto deja espacio libre para que el botón flote sin tapar nada
+  }
+
+
+  .sidebar {
+    transform: translateX(-100%);
+    width: 280px;
+    // Añadimos un poco de sombra cuando está abierto
+    box-shadow: 10px 0 15px rgba(0, 0, 0, 0.3);
+  }
+
+  .sidebar.open {
+    transform: translateX(0);
+  }
+
+  .hamburger {
+    display: block;
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    z-index: 1100;
+    background: vars.$secondary-color; // Color sólido para que no sea transparente
+    border: 1px solid rgba(vars.$white, 0.2);
+    color: vars.$white;
+    width: 45px;
+    height: 45px;
+    border-radius: 8px; // Un poco más moderno que 4px
+    cursor: pointer;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2); // Sombra para que destaque del fondo
+    transition: all 0.3s ease;
+
+    &:active {
+      transform: scale(0.95);
+    }
+  }
+
+  .overlay {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(0, 0, 0, 0.6); // Un poco más oscuro para centrar la atención
+    backdrop-filter: blur(2px); // Efecto de desenfoque moderno
+    z-index: 999;
+  }
+}

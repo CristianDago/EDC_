@@ -1,0 +1,167 @@
+@use "sass:math";
+@use "../config/variables.module.scss" as vars;
+
+.datos {
+  padding: vars.$spacing-unit * 2.5;
+  border-top: 1px solid #ccc;
+}
+
+.feedback {
+  color: vars.$white;
+  padding: math.div(vars.$spacing-unit, 1.6);
+  border-radius: math.div(vars.$spacing-unit, 1.6);
+  text-align: center;
+  font-weight: bold;
+}
+
+.positive {
+  background-color: green;
+}
+
+.negative {
+  background-color: red;
+  margin-top: vars.$spacing-unit * 1.25;
+}
+
+.handleEdit {
+  color: vars.$white;
+  padding: vars.$spacing-unit * 1.25 vars.$spacing-unit * 2.5;
+  border: none;
+}
+
+.handleDelete {
+  background-color: vars.$secondary-color;
+  color: vars.$white;
+  padding: vars.$spacing-unit * 1.25 vars.$spacing-unit * 2.5;
+  border: none;
+  &:hover {
+    background-color: vars.$secondary-color-hover;
+  }
+}
+
+.datosPersonales {
+  padding: vars.$spacing-unit * 3.75;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  border-radius: vars.$spacing-unit * 3.125;
+  h2 {
+    color: vars.$secondary-color;
+  }
+}
+
+.datosComunicacion {
+  padding: vars.$spacing-unit * 3.75;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  margin-top: vars.$spacing-unit * 3.75;
+  border-radius: vars.$spacing-unit * 1.875;
+  h2 {
+    color: vars.$secondary-color;
+  }
+}
+
+.datosDocumentacion {
+  padding: vars.$spacing-unit * 3.75;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  margin: vars.$spacing-unit * 3.75 0px;
+  border-radius: vars.$spacing-unit * 1.875;
+  h2 {
+    color: vars.$secondary-color;
+  }
+}
+
+.iconUser {
+  font-size: 11rem;
+  color: vars.$white;
+  border: vars.$primary-color 5px solid;
+  border-radius: 100%;
+}
+
+li {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.profile {
+  color: #ffffff;
+  margin: vars.$spacing-unit * 1.25 0;
+}
+
+.profileIcon {
+  width: vars.$spacing-unit * 2.5;
+  height: vars.$spacing-unit * 2.5;
+  margin-right: math.div(vars.$spacing-unit, 1.6);
+  display: flex;
+  color: vars.$primary-color;
+}
+
+strong {
+  margin-right: math.div(vars.$spacing-unit, 1.6);
+}
+
+.mainInformation {
+  background: vars.$secondary-color;
+  padding: vars.$spacing-unit * 4.375;
+  border-radius: 50px 0 0 0;
+
+  p {
+    color: vars.$white;
+    font-weight: 600;
+  }
+  > div {
+    min-width: 0;
+  }
+}
+
+.personalData {
+  padding: vars.$spacing-unit * 5;
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+  border-radius: vars.$spacing-unit * 3.125;
+  margin: vars.$spacing-unit * 3.125 0px;
+
+  p {
+    margin-top: vars.$spacing-unit * 1.875;
+  }
+  > div {
+    min-width: 0;
+  }
+}
+
+.comments {
+  background-color: vars.$grey;
+  padding: vars.$spacing-unit * 1.875;
+  border-radius: vars.$spacing-unit * 2.5;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+  max-width: 100%;
+}
+
+.disabledLink {
+  pointer-events: none;
+}
+
+.disabledButton {
+  background-color: #e0e0e0 !important;
+  color: #757575 !important;
+  border: 1px solid #bdbdbd !important;
+  cursor: not-allowed !important;
+  padding: vars.$spacing-unit vars.$spacing-unit * 1.5;
+  border-radius: math.div(vars.$spacing-unit, 1.6);
+  font-size: 0.8em;
+}
+
+
+
+
+
+@media (max-width: 768px) {
+  .mainInformation {
+    text-align: center;
+  }
+
+  .mainInformation li,
+  .personalData li {
+    display: grid;
+    text-align: center;
+    justify-items: center;
+  }
+}
