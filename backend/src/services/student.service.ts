@@ -61,16 +61,34 @@ const createStudent = async (
   return studentWithoutId;
 };
 
+const CURRENT_APPLICATION_PERIOD = "2027";
+
 /**
  * Obtiene todos los estudiantes filtrados por el rol (sede) del usuario
+ * y por período de postulación.
+ *
+ * Reglas de negocio:
+ * - Los roles de colegio (no admin) SIEMPRE ven únicamente el período vigente
+ *   (CURRENT_APPLICATION_PERIOD), sin importar qué se les pida desde el front.
+ * - Solo el rol "admin" puede solicitar otro período (ej. "2026" para historial).
+ *   Si no especifica ninguno, también ve el período vigente por defecto.
  */
-const getAllStudents = async (userRole: string): Promise<Student[]> => {
-  const options: any = {};
+const getAllStudents = async (
+  userRole: string,
+  requestedApplicationPeriod?: string
+): Promise<Student[]> => {
+  const options: any = { where: {} };
   const normalizedRole = userRole.toLowerCase();
 
-  // Si no es admin, filtramos los resultados para que solo vea los de su sede
   if (normalizedRole !== "admin") {
-    options.where = { school: userRole };
+    // Si no es admin, filtramos los resultados para que solo vea los de su sede
+    options.where.school = userRole;
+    // Y jamás puede ver historial: se fuerza el período vigente
+    options.where.applicationPeriod = CURRENT_APPLICATION_PERIOD;
+  } else {
+    // El admin puede pedir el período que quiera; por defecto, el vigente
+    options.where.applicationPeriod =
+      requestedApplicationPeriod || CURRENT_APPLICATION_PERIOD;
   }
 
   const students = await Student.findAll(options);

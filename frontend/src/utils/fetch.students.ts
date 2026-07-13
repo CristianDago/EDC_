@@ -26,21 +26,26 @@ export const addStudent = async (token: string, studentData: FormData) => {
   return response.json();
 };
 
-export const fetchStudentsList = async (token: string) => {
+export const fetchStudentsList = async (
+  token: string,
+  applicationPeriod?: string
+) => {
   if (!token) {
     throw new Error("Token de autenticación no proporcionado.");
   }
 
-  const response = await fetch(
-    `${import.meta.env.VITE_API_BASE_URL}/api/students`,
-    {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-    }
-  );
+  const url = new URL(`${import.meta.env.VITE_API_BASE_URL}/api/students`);
+  if (applicationPeriod) {
+    url.searchParams.set("applicationPeriod", applicationPeriod);
+  }
+
+  const response = await fetch(url.toString(), {
+    method: "GET",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+  });
 
   if (!response.ok) {
     throw new Error(

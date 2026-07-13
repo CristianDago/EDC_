@@ -3,7 +3,7 @@ import { useAuth } from "../components/auth/auth.context";
 import { fetchStudentsList } from "../utils/fetch.students";
 import type { Student } from "../interface/student/student";
 
-export const useStudentsList = () => {
+export const useStudentsList = (applicationPeriod?: string) => {
   const { token } = useAuth();
   const [students, setStudents] = useState<Student[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -18,7 +18,11 @@ export const useStudentsList = () => {
       }
 
       try {
-        const data: Student[] = await fetchStudentsList(token);
+        setLoading(true);
+        const data: Student[] = await fetchStudentsList(
+          token,
+          applicationPeriod
+        );
 
         const sortedData = [...data].sort((a, b) => {
           const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
@@ -35,7 +39,7 @@ export const useStudentsList = () => {
     };
 
     fetchData();
-  }, [token]);
+  }, [token, applicationPeriod]);
 
   return { students, error, loading };
 };

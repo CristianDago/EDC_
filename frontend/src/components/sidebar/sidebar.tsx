@@ -10,6 +10,7 @@ import {
   faChartPie,
   faGraduationCap,
   faSchool,
+  faClockRotateLeft,
 } from "@fortawesome/free-solid-svg-icons";
 import logo from "../../assets/images/logo-escuelas-blanco.png";
 
@@ -24,6 +25,7 @@ const Sidebar: React.FC = () => {
   const navigate = useNavigate();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
+  const isAdmin = role?.toLowerCase() === "admin";
 
   const toggleMenu = () => setIsMenuOpen((prev) => !prev);
 
@@ -100,6 +102,12 @@ const Sidebar: React.FC = () => {
             <FontAwesomeIcon icon={faChartPie} className={css.icons} />
             Estadísticas
           </li>
+          {isAdmin && (
+            <li onClick={() => handleItemClick("/dashboard/historial")}>
+              <FontAwesomeIcon icon={faClockRotateLeft} className={css.icons} />
+              Historial 2026
+            </li>
+          )}
         </ul>
 
         <h3 className={css.sectionTitle}>Colegios</h3>

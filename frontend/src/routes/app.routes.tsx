@@ -9,6 +9,7 @@ const StudentProfile = lazy(() => import("../pages/student.profile"));
 const AddStudent = lazy(() => import("../pages/add.student"));
 const SchoolClass = lazy(() => import("../pages/school.class"));
 const Statistics = lazy(() => import("../pages/statistics"));
+const Historial = lazy(() => import("../pages/historial"));
 
 const routes: RouteObject[] = [
   {
@@ -29,6 +30,7 @@ const routes: RouteObject[] = [
               { path: "add-student", element: <AddStudent /> },
               { path: ":school/:course", element: <SchoolClass /> },
               { path: "estadisticas", element: <Statistics /> },
+              { path: "historial", element: <Historial /> },
             ],
           },
         ],

@@ -53,7 +53,16 @@ const getAllStudentsHandler = async (
 ) => {
   try {
     // El middleware verifyToken ya puso el rol en req.role
-    const students = await studentService.getAllStudents(req.role!);
+    // El período es opcional (?applicationPeriod=2026); el service decide
+    // si el rol tiene permiso para usarlo o no.
+    const requestedApplicationPeriod = req.query.applicationPeriod as
+      | string
+      | undefined;
+
+    const students = await studentService.getAllStudents(
+      req.role!,
+      requestedApplicationPeriod
+    );
     res.json(students);
   } catch (error) {
     next(error);
