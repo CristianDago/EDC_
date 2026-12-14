@@ -1,21 +1,20 @@
 import { User } from "../models/user.model";
 import { allowedRoles } from "../interfaces/user.interface";
+import { allowedRolesArray } from "../schemas/auth.schemas";
 import { HttpError } from "../utils/http.error.util";
 import bcryptjs from "bcryptjs";
-
-const allowedRolesArray: allowedRoles[] = [
-  "admin",
-  "catcher",
-  "editor",
-  "visit",
-];
 
 const registerUser = async (
   email: string,
   password: string,
   role: allowedRoles
 ) => {
-  const existingUser = await User.findOne({ where: { email } });
+  if (!email || !password) {
+    throw new HttpError("Email y contraseña requeridos", 400);
+  }
+
+  const normalizedEmail = email.trim().toLowerCase();
+  const existingUser = await User.findOne({ where: { email: normalizedEmail } });
 
   if (!allowedRolesArray.includes(role)) {
     throw new HttpError("El rol no es válido.", 403);
@@ -27,7 +26,7 @@ const registerUser = async (
   const passwordHashed = await bcryptjs.hash(password, salt);
 
   const newUser = (await User.create({
-    email: email.toLowerCase(),
+    email: normalizedEmail,
     password: passwordHashed,
     role,
   })) as User;
@@ -65,10 +64,20 @@ const modifyUserById = async (
     throw new HttpError("No se pudo actualizar el usuario: ID inválido", 400);
   }
 
-  const salt = await bcryptjs.genSalt(10);
-  const passwordHashed = await bcryptjs.hash(password, salt);
+  const updateFields: Partial<User> = {
+    role,
+  };
 
-  await user.update({ email, password: passwordHashed, role });
+  if (email) {
+    updateFields.email = email.trim().toLowerCase();
+  }
+
+  if (password) {
+    const salt = await bcryptjs.genSalt(10);
+    updateFields.password = await bcryptjs.hash(password, salt);
+  }
+
+  await user.update(updateFields);
 
   const { password: _, ...sanitizedUser } = user.get();
   return sanitizedUser;

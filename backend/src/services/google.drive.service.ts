@@ -14,7 +14,8 @@ const getDriveInstance = async (): Promise<drive_v3.Drive> => {
 
 export const uploadFileToDrive = async (
   filePath: string,
-  fileName: string
+  fileName: string,
+  mimeType: string = "image/jpeg"
 ): Promise<any> => {
   try {
     const drive = await getDriveInstance();
@@ -29,7 +30,7 @@ export const uploadFileToDrive = async (
     }
 
     const media = {
-      mimeType: "image/jpeg",
+      mimeType: mimeType || "application/octet-stream",
       body: fs.createReadStream(filePath),
     };
 
@@ -70,6 +71,12 @@ export const googleDriveService = {
       });
       console.log(`Archivo con ID ${fileId} eliminado de Google Drive.`);
     } catch (error: any) {
+      if (error?.code === 404 || error?.status === 404) {
+        console.warn(
+          `El archivo ${fileId} ya no existe en Google Drive; se omite eliminación.`
+        );
+        return;
+      }
       console.error(
         `Error al eliminar el archivo ${fileId} de Google Drive:`,
         error

@@ -16,7 +16,7 @@ export function useAddStudent(token: string | null | undefined) {
     comments1: "", comments2: "", comments3: "", positiveFeedback: "AÚN SIN RESPUESTAS",
     studentImage: undefined, birthCertificate: undefined, studyCertificate: undefined,
     linkDni: undefined, school: undefined, course: undefined,
-    applicationPeriod: "", communicationPreference: undefined, createdAt: undefined,
+    applicationPeriod: "2027", communicationPreference: undefined, createdAt: undefined,
   });
 
   const [successMessage, setSuccessMessage] = useState<string>("");
@@ -24,7 +24,7 @@ export function useAddStudent(token: string | null | undefined) {
 
   // Sincronizar escuela solo si el rol NO es admin
   useEffect(() => {
-    if (role && role !== "admin") {
+    if (role && role.toLowerCase() !== "admin") {
       setStudentData((prev) => ({ ...prev, school: role as any }));
     }
   }, [role]);
@@ -79,10 +79,6 @@ export function useAddStudent(token: string | null | undefined) {
         schoolToSubmit = studentData.school as unknown as string;
       }
 
-      // LOGS DE VERIFICACIÓN (Pruébalos de nuevo)
-      console.log("Rol detectado:", userRole);
-      console.log("Escuela final elegida:", schoolToSubmit);
-
       // VALIDACIÓN DE SEGURIDAD
       if (!schoolToSubmit || schoolToSubmit === "" || schoolToSubmit.toLowerCase() === "admin") {
         setErrorMessage("Debe seleccionar una escuela válida (No puede ser ADMIN)");
@@ -91,7 +87,8 @@ export function useAddStudent(token: string | null | undefined) {
 
       const finalStudentData: Student = {
         ...studentData,
-        school: schoolToSubmit as any
+        school: schoolToSubmit as any,
+        applicationPeriod: studentData.applicationPeriod || "2027",
       };
 
       const formData = mapStudentToFormData(finalStudentData);
@@ -109,7 +106,7 @@ export function useAddStudent(token: string | null | undefined) {
           studentImage: undefined, birthCertificate: undefined, studyCertificate: undefined,
           linkDni: undefined, 
           school: userRole !== "admin" ? (role as any) : undefined, 
-          course: undefined, applicationPeriod: "", communicationPreference: undefined, createdAt: undefined,
+          course: undefined, applicationPeriod: "2027", communicationPreference: undefined, createdAt: undefined,
         });
         setFormKey(Date.now());
       } catch (error: any) {

@@ -17,7 +17,8 @@ export const useAuthStorage = () => {
     if (token) {
       Cookies.set(TOKEN_COOKIE_NAME, token, {
         expires: TOKEN_EXPIRATION_DAYS,
-        secure: process.env.NODE_ENV === "production",
+        secure:
+          import.meta.env.PROD && window.location.protocol === "https:",
         sameSite: "strict",
       });
     } else {

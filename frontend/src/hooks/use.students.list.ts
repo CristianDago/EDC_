@@ -3,7 +3,10 @@ import { useAuth } from "../components/auth/auth.context";
 import { fetchStudentsList } from "../utils/fetch.students";
 import type { Student } from "../interface/student/student";
 
-export const useStudentsList = (applicationPeriod?: string) => {
+export const useStudentsList = (
+  applicationPeriod?: string,
+  enabled: boolean = true
+) => {
   const { token } = useAuth();
   const [students, setStudents] = useState<Student[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -11,6 +14,10 @@ export const useStudentsList = (applicationPeriod?: string) => {
 
   useEffect(() => {
     const fetchData = async () => {
+      if (!enabled) {
+        setLoading(false);
+        return;
+      }
       if (!token) {
         setError("Token no proporcionado");
         setLoading(false);
@@ -39,7 +46,7 @@ export const useStudentsList = (applicationPeriod?: string) => {
     };
 
     fetchData();
-  }, [token, applicationPeriod]);
+  }, [token, applicationPeriod, enabled]);
 
   return { students, error, loading };
 };

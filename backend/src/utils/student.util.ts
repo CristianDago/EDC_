@@ -47,13 +47,15 @@ export function transformStringsToUppercase(obj: any): any {
 }
 
 const handleFileUpload = async (file: Express.Multer.File) => {
+  const filePath = path.join("uploads", file.filename);
   try {
-    const filePath = path.join("uploads", file.filename);
-    const uploadedFile = await uploadFileToDrive(filePath, file.filename);
+    const uploadedFile = await uploadFileToDrive(
+      filePath,
+      file.filename,
+      file.mimetype
+    );
 
     await setFilePublic(uploadedFile.id ?? "");
-
-    fs.unlinkSync(filePath);
 
     return {
       link: uploadedFile.webViewLink || uploadedFile.webContentLink,
@@ -62,6 +64,10 @@ const handleFileUpload = async (file: Express.Multer.File) => {
   } catch (error) {
     console.error("Error en carga de archivo a Drive:", error);
     return null;
+  } finally {
+    if (fs.existsSync(filePath)) {
+      fs.unlinkSync(filePath);
+    }
   }
 };
 

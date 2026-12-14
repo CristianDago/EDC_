@@ -18,8 +18,11 @@ export const StudentTable: React.FC<StudentTableProps> = ({
   const navigate = useNavigate();
 
   // --- ESTADOS INICIALIZADOS DESDE SESSION STORAGE ---
-  const [searchRut, setSearchRut] = useState(
-    () => sessionStorage.getItem("table_searchRut") || ""
+  const [searchQuery, setSearchQuery] = useState(
+    () =>
+      sessionStorage.getItem("table_searchQuery") ??
+      sessionStorage.getItem("table_searchRut") ??
+      ""
   );
   const [filterFeedback, setFilterFeedback] = useState(
     () => sessionStorage.getItem("table_filterFeedback") || ""
@@ -29,6 +32,12 @@ export const StudentTable: React.FC<StudentTableProps> = ({
   );
 
   const studentsPerPage = 20;
+
+  const normalizeText = (value: string) =>
+    value
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
 
   const colors: Record<string, string> = {
     "AÚN SIN RESPUESTAS": "#ffffff",
@@ -50,10 +59,11 @@ export const StudentTable: React.FC<StudentTableProps> = ({
 
   // --- PERSISTENCIA DE FILTROS ---
   useEffect(() => {
-    sessionStorage.setItem("table_searchRut", searchRut);
+    sessionStorage.setItem("table_searchQuery", searchQuery);
+    sessionStorage.removeItem("table_searchRut");
     sessionStorage.setItem("table_filterFeedback", filterFeedback);
     sessionStorage.setItem("table_currentPage", currentPage.toString());
-  }, [searchRut, filterFeedback, currentPage]);
+  }, [searchQuery, filterFeedback, currentPage]);
 
   // --- RECUPERACIÓN DE SCROLL ---
   useEffect(() => {
@@ -67,19 +77,44 @@ export const StudentTable: React.FC<StudentTableProps> = ({
   }, [students]);
 
   const memoizedFilteredStudents = useMemo(() => {
+    const normalizedQuery = normalizeText(searchQuery.trim());
+    const queryTokens = normalizedQuery ? normalizedQuery.split(/\s+/) : [];
+
     return students.filter((student) => {
-      return (
-        (searchRut === "" ||
-          student.rut?.toLowerCase().includes(searchRut.toLowerCase())) &&
-        (filterFeedback === "" || student.positiveFeedback === filterFeedback)
+      const matchesFeedback =
+        filterFeedback === "" || student.positiveFeedback === filterFeedback;
+
+      if (!matchesFeedback) return false;
+      if (queryTokens.length === 0) return true;
+
+      const searchableText = normalizeText(
+        `${student.name ?? ""} ${student.lastname ?? ""} ${student.rut ?? ""}`
       );
+      const cleanStudentRut = normalizeText(student.rut ?? "").replace(
+        /\./g,
+        ""
+      );
+
+      return queryTokens.every((token) => {
+        const cleanToken = token.replace(/\./g, "");
+        return (
+          searchableText.includes(token) ||
+          (cleanToken.length > 0 && cleanStudentRut.includes(cleanToken))
+        );
+      });
     });
-  }, [students, searchRut, filterFeedback]);
+  }, [students, searchQuery, filterFeedback]);
 
   const totalPages = Math.max(
     1,
     Math.ceil(memoizedFilteredStudents.length / studentsPerPage)
   );
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
 
   const indexOfLastStudent = currentPage * studentsPerPage;
   const indexOfFirstStudent = indexOfLastStudent - studentsPerPage;
@@ -95,7 +130,7 @@ export const StudentTable: React.FC<StudentTableProps> = ({
   };
 
   const handleClearFilters = () => {
-    setSearchRut("");
+    setSearchQuery("");
     setFilterFeedback("");
     setCurrentPage(1);
     sessionStorage.removeItem("table_scrollPosition");
@@ -111,10 +146,10 @@ export const StudentTable: React.FC<StudentTableProps> = ({
       <div className={css.filters}>
         <input
           type="text"
-          placeholder="Buscar por RUT"
-          value={searchRut}
+          placeholder="Buscar por nombre, apellido o RUT"
+          value={searchQuery}
           onChange={(e) => {
-            setSearchRut(e.target.value);
+            setSearchQuery(e.target.value);
             setCurrentPage(1);
           }}
         />

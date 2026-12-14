@@ -2,6 +2,7 @@ import{createRequire as _pkgrollCR}from"node:module";const require=_pkgrollCR(im
 import express, { Router } from 'express';
 import cors from 'cors';
 import { IsUUID, PrimaryKey, Default, Column, DataType, AllowNull, Unique, Model, Table, BeforeCreate, BeforeUpdate, Sequelize } from 'sequelize-typescript';
+import Joi from 'joi';
 import bcryptjs from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { DateTime } from 'luxon';
@@ -29,7 +30,6 @@ import require$$0$6 from 'buffer';
 import require$$0$7 from 'events';
 import { google } from 'googleapis';
 import multer from 'multer';
-import Joi from 'joi';
 import winston from 'winston';
 import DailyRotateFile from 'winston-daily-rotate-file';
 import rateLimit from 'express-rate-limit';
@@ -70,6 +70,42 @@ User = __decorateClass$1([
   Table
 ], User);
 
+const allowedRolesArray = [
+  "admin",
+  "QUINTA NORMAL",
+  "BU\xCDN",
+  "LA GRANJA",
+  "\xD1U\xD1OA",
+  "PUDAHUEL",
+  "SAN MIGUEL"
+];
+const emailSchema = Joi.string().email().required().messages({
+  "string.email": "El formato del correo electr\xF3nico es inv\xE1lido.",
+  "string.empty": "El campo de correo electr\xF3nico no puede estar vac\xEDo.",
+  "any.required": "El correo electr\xF3nico es obligatorio."
+});
+const passwordSchema = Joi.string().min(6).required().messages({
+  "string.min": "La contrase\xF1a debe tener al menos 6 caracteres.",
+  "string.empty": "El campo de contrase\xF1a no puede estar vac\xEDo.",
+  "any.required": "La contrase\xF1a es obligatoria."
+});
+const roleSchema = Joi.string().valid(...allowedRolesArray).required().messages({
+  "any.only": `El rol debe ser uno de los siguientes: ${allowedRolesArray.join(
+    ", "
+  )}.`,
+  "any.required": "El rol es obligatorio.",
+  "string.empty": "El campo de rol no puede estar vac\xEDo."
+});
+const userLoginSchema = Joi.object({
+  email: emailSchema,
+  password: passwordSchema
+});
+const userRegisterSchema = Joi.object({
+  email: emailSchema,
+  password: passwordSchema,
+  role: roleSchema
+});
+
 class HttpError extends Error {
   constructor(message, code) {
     super(message);
@@ -78,15 +114,13 @@ class HttpError extends Error {
   }
 }
 
-const allowedRolesArray$1 = [
-  "admin",
-  "catcher",
-  "editor",
-  "visit"
-];
 const registerUser = async (email, password, role) => {
-  const existingUser = await User.findOne({ where: { email } });
-  if (!allowedRolesArray$1.includes(role)) {
+  if (!email || !password) {
+    throw new HttpError("Email y contrase\xF1a requeridos", 400);
+  }
+  const normalizedEmail = email.trim().toLowerCase();
+  const existingUser = await User.findOne({ where: { email: normalizedEmail } });
+  if (!allowedRolesArray.includes(role)) {
     throw new HttpError("El rol no es v\xE1lido.", 403);
   }
   if (existingUser) {
@@ -95,7 +129,7 @@ const registerUser = async (email, password, role) => {
   const salt = await bcryptjs.genSalt(10);
   const passwordHashed = await bcryptjs.hash(password, salt);
   const newUser = await User.create({
-    email: email.toLowerCase(),
+    email: normalizedEmail,
     password: passwordHashed,
     role
   });
@@ -113,16 +147,24 @@ const findUserByEmail = async (email) => {
   return user;
 };
 const modifyUserById = async (id, email, password, role) => {
-  if (!allowedRolesArray$1.includes(role)) {
+  if (!allowedRolesArray.includes(role)) {
     throw new HttpError("El rol no es v\xE1lido.", 403);
   }
   const user = await User.findByPk(id);
   if (!user) {
     throw new HttpError("No se pudo actualizar el usuario: ID inv\xE1lido", 400);
   }
-  const salt = await bcryptjs.genSalt(10);
-  const passwordHashed = await bcryptjs.hash(password, salt);
-  await user.update({ email, password: passwordHashed, role });
+  const updateFields = {
+    role
+  };
+  if (email) {
+    updateFields.email = email.trim().toLowerCase();
+  }
+  if (password) {
+    const salt = await bcryptjs.genSalt(10);
+    updateFields.password = await bcryptjs.hash(password, salt);
+  }
+  await user.update(updateFields);
   const { password: _, ...sanitizedUser } = user.get();
   return sanitizedUser;
 };
@@ -237,9 +279,18 @@ const verifyToken = async (req, res, next) => {
     res.status(401).json({ error: "Token inv\xE1lido" });
   }
 };
+const requireAdmin = (req, res, next) => {
+  if (req.role?.toLowerCase() !== "admin") {
+    res.status(403).json({
+      error: "Acceso denegado: se requieren permisos de administrador"
+    });
+    return;
+  }
+  next();
+};
 
 const router$2 = Router();
-router$2.use(verifyToken);
+router$2.use(verifyToken, requireAdmin);
 router$2.get("/", userController.getAllUsersHandler);
 router$2.post("/", userController.createUserHandler);
 router$2.get("/:id", userController.getUserByIdHandler);
@@ -92380,7 +92431,7 @@ const getDriveInstance = async () => {
   }
   return _driveInstance;
 };
-const uploadFileToDrive = async (filePath, fileName) => {
+const uploadFileToDrive = async (filePath, fileName, mimeType = "image/jpeg") => {
   try {
     const drive = await getDriveInstance();
     const fileMetadata = {
@@ -92391,7 +92442,7 @@ const uploadFileToDrive = async (filePath, fileName) => {
       fileMetadata.parents = parents;
     }
     const media = {
-      mimeType: "image/jpeg",
+      mimeType: mimeType || "application/octet-stream",
       body: fs.createReadStream(filePath)
     };
     const response = await drive.files.create({
@@ -92429,6 +92480,12 @@ const googleDriveService = {
       });
       console.log(`Archivo con ID ${fileId} eliminado de Google Drive.`);
     } catch (error) {
+      if (error?.code === 404 || error?.status === 404) {
+        console.warn(
+          `El archivo ${fileId} ya no existe en Google Drive; se omite eliminaci\xF3n.`
+        );
+        return;
+      }
       console.error(
         `Error al eliminar el archivo ${fileId} de Google Drive:`,
         error
@@ -92438,6 +92495,7 @@ const googleDriveService = {
   }
 };
 
+const CURRENT_APPLICATION_PERIOD = "2027";
 const createStudent = async (studentData, userRole) => {
   const { phone, name, lastname } = studentData;
   const validateField = (field, fieldName) => {
@@ -92464,59 +92522,95 @@ const createStudent = async (studentData, userRole) => {
       );
     }
   }
+  if (!studentData.applicationPeriod || studentData.applicationPeriod.toString().trim() === "") {
+    studentData.applicationPeriod = CURRENT_APPLICATION_PERIOD;
+  }
   const newStudent = await Student.create(
     studentData
   );
   const { id, ...studentWithoutId } = newStudent.toJSON();
   return studentWithoutId;
 };
-const getAllStudents = async (userRole) => {
-  const options = {};
+const getAllStudents = async (userRole, requestedApplicationPeriod) => {
+  const options = { where: {} };
   const normalizedRole = userRole.toLowerCase();
   if (normalizedRole !== "admin") {
-    options.where = { school: userRole };
+    options.where.school = userRole;
+    options.where.applicationPeriod = CURRENT_APPLICATION_PERIOD;
+  } else {
+    options.where.applicationPeriod = requestedApplicationPeriod || CURRENT_APPLICATION_PERIOD;
   }
   const students = await Student.findAll(options);
   return students.map((student) => student.toJSON());
 };
-const getStudentById = async (id) => {
+const assertSchoolAccess = (student, userRole) => {
+  if (!userRole || userRole.toLowerCase() === "admin") {
+    return;
+  }
+  const normalize = (value) => (value ?? "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (normalize(student.school) !== normalize(userRole)) {
+    throw new HttpError(
+      "No tienes permiso para acceder a un estudiante de otra sede",
+      403
+    );
+  }
+};
+const getStudentById = async (id, userRole) => {
   const student = await Student.findByPk(id);
   if (!student) throw new HttpError("El ID de estudiante no es v\xE1lido", 404);
+  assertSchoolAccess(student, userRole);
   return student;
 };
-const updateStudentById = async (id, studentData) => {
+const updateStudentById = async (id, studentData, userRole) => {
   const studentToUpdate = await Student.findByPk(id);
   if (!studentToUpdate) {
     throw new HttpError("No se pudo actualizar: ID inv\xE1lido", 400);
   }
-  if (studentData.studentImage === null && studentToUpdate.studentImageDriveId) {
-    await googleDriveService.deleteFile(studentToUpdate.studentImageDriveId);
-    studentData.studentImageDriveId = null;
+  assertSchoolAccess(studentToUpdate, userRole);
+  if (userRole && userRole.toLowerCase() !== "admin") {
+    studentData.school = studentToUpdate.school;
   }
-  if (studentData.birthCertificate === null && studentToUpdate.birthCertificateDriveId) {
-    await googleDriveService.deleteFile(
-      studentToUpdate.birthCertificateDriveId
-    );
-    studentData.birthCertificateDriveId = null;
-  }
-  if (studentData.studyCertificate === null && studentToUpdate.studyCertificateDriveId) {
-    await googleDriveService.deleteFile(
-      studentToUpdate.studyCertificateDriveId
-    );
-    studentData.studyCertificateDriveId = null;
-  }
-  if (studentData.linkDni === null && studentToUpdate.linkDniDriveId) {
-    await googleDriveService.deleteFile(studentToUpdate.linkDniDriveId);
-    studentData.linkDniDriveId = null;
+  const driveFields = [
+    { linkKey: "studentImage", idKey: "studentImageDriveId" },
+    { linkKey: "birthCertificate", idKey: "birthCertificateDriveId" },
+    { linkKey: "studyCertificate", idKey: "studyCertificateDriveId" },
+    { linkKey: "linkDni", idKey: "linkDniDriveId" }
+  ];
+  for (const { linkKey, idKey } of driveFields) {
+    const previousDriveId = studentToUpdate[idKey];
+    const nextLink = studentData[linkKey];
+    const nextDriveId = studentData[idKey];
+    if (nextLink === null && previousDriveId) {
+      await googleDriveService.deleteFile(previousDriveId);
+      studentData[idKey] = null;
+    } else if (nextDriveId && previousDriveId && nextDriveId !== previousDriveId) {
+      try {
+        await googleDriveService.deleteFile(previousDriveId);
+      } catch {
+      }
+    }
   }
   await studentToUpdate.update(studentData);
   const { id: studentId, ...studentWithoutId } = studentToUpdate.toJSON();
   return studentWithoutId;
 };
-const deleteStudentById = async (id) => {
+const deleteStudentById = async (id, userRole) => {
   const student = await Student.findByPk(id);
   if (!student) {
     throw new HttpError("No se encontr\xF3 el estudiante para eliminar", 404);
+  }
+  assertSchoolAccess(student, userRole);
+  const driveIds = [
+    student.studentImageDriveId,
+    student.birthCertificateDriveId,
+    student.studyCertificateDriveId,
+    student.linkDniDriveId
+  ].filter((driveId) => Boolean(driveId));
+  for (const driveId of driveIds) {
+    try {
+      await googleDriveService.deleteFile(driveId);
+    } catch {
+    }
   }
   await student.destroy();
   return { message: "Estudiante eliminado correctamente" };
@@ -92557,11 +92651,14 @@ function transformStringsToUppercase(obj) {
   return transformedObj;
 }
 const handleFileUpload = async (file) => {
+  const filePath = path.join("uploads", file.filename);
   try {
-    const filePath = path.join("uploads", file.filename);
-    const uploadedFile = await uploadFileToDrive(filePath, file.filename);
+    const uploadedFile = await uploadFileToDrive(
+      filePath,
+      file.filename,
+      file.mimetype
+    );
     await setFilePublic(uploadedFile.id ?? "");
-    fs.unlinkSync(filePath);
     return {
       link: uploadedFile.webViewLink || uploadedFile.webContentLink,
       id: uploadedFile.id
@@ -92569,6 +92666,10 @@ const handleFileUpload = async (file) => {
   } catch (error) {
     console.error("Error en carga de archivo a Drive:", error);
     return null;
+  } finally {
+    if (fs.existsSync(filePath)) {
+      fs.unlinkSync(filePath);
+    }
   }
 };
 const processStudentFiles = async (req) => {
@@ -92641,7 +92742,11 @@ const createStudentHandler = async (req, res, next) => {
 };
 const getAllStudentsHandler = async (req, res, next) => {
   try {
-    const students = await studentService.getAllStudents(req.role);
+    const requestedApplicationPeriod = req.query.applicationPeriod;
+    const students = await studentService.getAllStudents(
+      req.role,
+      requestedApplicationPeriod
+    );
     res.json(students);
   } catch (error) {
     next(error);
@@ -92650,7 +92755,7 @@ const getAllStudentsHandler = async (req, res, next) => {
 const getStudentByIdHandler = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const student = await studentService.getStudentById(id);
+    const student = await studentService.getStudentById(id, req.role);
     res.json(student);
   } catch (error) {
     next(error);
@@ -92659,7 +92764,7 @@ const getStudentByIdHandler = async (req, res, next) => {
 const updateStudentHandler = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const existingStudent = await studentService.getStudentById(id);
+    const existingStudent = await studentService.getStudentById(id, req.role);
     let studentData = normalizeStudentData(req.body);
     const uploadedFileDetails = await processStudentFiles(req);
     const updatedData = { ...studentData };
@@ -92681,7 +92786,8 @@ const updateStudentHandler = async (req, res, next) => {
     }
     const updatedStudent = await studentService.updateStudentById(
       id,
-      updatedData
+      updatedData,
+      req.role
     );
     res.json(updatedStudent);
   } catch (error) {
@@ -92691,7 +92797,7 @@ const updateStudentHandler = async (req, res, next) => {
 const deleteStudentHandler = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const result = await studentService.deleteStudentById(id);
+    const result = await studentService.deleteStudentById(id, req.role);
     res.json(result);
   } catch (error) {
     next(error);
@@ -92705,8 +92811,12 @@ const studentController = {
   getAllStudentsHandler
 };
 
+const uploadDir = "uploads";
+if (!fs.existsSync(uploadDir)) {
+  fs.mkdirSync(uploadDir, { recursive: true });
+}
 const storage = multer.diskStorage({
-  destination: "uploads/",
+  destination: `${uploadDir}/`,
   filename: (req, file, cb) => {
     const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
     cb(
@@ -92715,7 +92825,26 @@ const storage = multer.diskStorage({
     );
   }
 });
-const upload = multer({ storage });
+const allowedMimeTypes = (mimeType) => mimeType.startsWith("image/") || mimeType === "application/pdf";
+const upload = multer({
+  storage,
+  limits: {
+    fileSize: 10 * 1024 * 1024
+    // 10 MB por archivo
+  },
+  fileFilter: (_req, file, cb) => {
+    if (allowedMimeTypes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(
+        new HttpError(
+          "Formato de archivo no permitido. Solo se aceptan im\xE1genes o PDF.",
+          400
+        )
+      );
+    }
+  }
+});
 
 const router$1 = Router();
 router$1.use(verifyToken);
@@ -92782,34 +92911,6 @@ const authService = {
   createUserAccount
 };
 
-const allowedRolesArray = ["admin", "catcher", "editor", "visit"];
-const emailSchema = Joi.string().email().required().messages({
-  "string.email": "El formato del correo electr\xF3nico es inv\xE1lido.",
-  "string.empty": "El campo de correo electr\xF3nico no puede estar vac\xEDo.",
-  "any.required": "El correo electr\xF3nico es obligatorio."
-});
-const passwordSchema = Joi.string().min(6).required().messages({
-  "string.min": "La contrase\xF1a debe tener al menos 6 caracteres.",
-  "string.empty": "El campo de contrase\xF1a no puede estar vac\xEDo.",
-  "any.required": "La contrase\xF1a es obligatoria."
-});
-const roleSchema = Joi.string().valid(...allowedRolesArray).required().messages({
-  "any.only": `El rol debe ser uno de los siguientes: ${allowedRolesArray.join(
-    ", "
-  )}.`,
-  "any.required": "El rol es obligatorio.",
-  "string.empty": "El campo de rol no puede estar vac\xEDo."
-});
-const userLoginSchema = Joi.object({
-  email: emailSchema,
-  password: passwordSchema
-});
-const userRegisterSchema = Joi.object({
-  email: emailSchema,
-  password: passwordSchema,
-  role: roleSchema
-});
-
 const handleLogin = async (req, res, next) => {
   try {
     const { error, value } = userLoginSchema.validate(req.body);
@@ -92843,7 +92944,7 @@ const authController = {
 
 const router = Router();
 router.post("/", authController.handleLogin);
-router.post("/register", verifyToken, authController.handleRegister);
+router.post("/register", verifyToken, requireAdmin, authController.handleRegister);
 
 const __dirname = import.meta.dirname;
 const logDir = path.join(__dirname, "../../logs");

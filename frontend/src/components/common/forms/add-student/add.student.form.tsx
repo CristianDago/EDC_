@@ -242,21 +242,21 @@ export const AddStudentForm: React.FC<AddStudentFormProps> = ({
           label="Certificado de nacimiento"
           name="birthCertificate"
           type="file"
-          accept="image/*"
+          accept="image/*,application/pdf"
           onChange={handleChange}
         />
         <FormInput
           label="Certificado de estudio"
           name="studyCertificate"
           type="file"
-          accept="image/*"
+          accept="image/*,application/pdf"
           onChange={handleChange}
         />
         <FormInput
           label="Cédula de identidad"
           name="linkDni"
           type="file"
-          accept="image/*"
+          accept="image/*,application/pdf"
           onChange={handleChange}
         />
       </FormSection>

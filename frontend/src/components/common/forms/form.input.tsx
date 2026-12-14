@@ -13,6 +13,7 @@ export const FormInput: React.FC<FormInputProps> = ({
   options,
   accept,
   autocomplete,
+  disabled,
 }) => (
   <div>
     <label htmlFor={id || name}>{label}</label>
@@ -23,13 +24,16 @@ export const FormInput: React.FC<FormInputProps> = ({
         value={String(value ?? "")}
         onChange={onChange}
         required={required}
+        disabled={disabled}
       >
         <option value="">Seleccione una opción</option>
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
+        {options
+          .filter((option) => option !== "")
+          .map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
       </select>
     ) : (
       <input
@@ -42,6 +46,7 @@ export const FormInput: React.FC<FormInputProps> = ({
         required={required}
         accept={accept}
         autoComplete={autocomplete}
+        disabled={disabled}
       />
     )}
   </div>

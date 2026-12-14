@@ -76,7 +76,7 @@ const getStudentByIdHandler = async (
 ) => {
   try {
     const { id } = req.params;
-    const student = await studentService.getStudentById(id);
+    const student = await studentService.getStudentById(id, req.role);
     res.json(student);
   } catch (error) {
     next(error);
@@ -90,7 +90,7 @@ const updateStudentHandler = async (
 ) => {
   try {
     const { id } = req.params;
-    const existingStudent = await studentService.getStudentById(id);
+    const existingStudent = await studentService.getStudentById(id, req.role);
 
     let studentData = normalizeStudentData(req.body);
     const uploadedFileDetails = await processStudentFiles(req);
@@ -118,7 +118,8 @@ const updateStudentHandler = async (
 
     const updatedStudent = await studentService.updateStudentById(
       id,
-      updatedData
+      updatedData,
+      req.role
     );
     res.json(updatedStudent);
   } catch (error) {
@@ -133,7 +134,7 @@ const deleteStudentHandler = async (
 ) => {
   try {
     const { id } = req.params;
-    const result = await studentService.deleteStudentById(id);
+    const result = await studentService.deleteStudentById(id, req.role);
     res.json(result);
   } catch (error) {
     next(error);

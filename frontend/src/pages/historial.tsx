@@ -10,16 +10,17 @@ export default function Historial() {
   const { role } = useAuth();
   const isAdmin = role?.toLowerCase() === "admin";
 
+  const { students, error, loading } = useStudentsList(
+    HISTORIAL_APPLICATION_PERIOD,
+    isAdmin
+  );
+
   // Doble resguardo: aunque el backend ya fuerza el período vigente para
   // roles que no son admin, si alguien entra directo a esta URL sin ser
   // admin lo mandamos de vuelta al dashboard normal.
   if (!isAdmin) {
     return <Navigate to="/dashboard" replace />;
   }
-
-  const { students, error, loading } = useStudentsList(
-    HISTORIAL_APPLICATION_PERIOD
-  );
 
   if (loading) return <p>Cargando estudiantes...</p>;
   if (error) return <p>Error: {error}</p>;

@@ -3,6 +3,8 @@ import { HttpError } from "../utils/http.error.util";
 import { CreationAttributes } from "sequelize";
 import { googleDriveService } from "./google.drive.service";
 
+const CURRENT_APPLICATION_PERIOD = "2027";
+
 /**
  * Crea un estudiante asignando automáticamente el colegio según el rol del usuario
  */
@@ -53,6 +55,13 @@ const createStudent = async (
     // Si pasó la validación, Sequelize guardará el valor que venía en studentData.school
   }
 
+  if (
+    !studentData.applicationPeriod ||
+    studentData.applicationPeriod.toString().trim() === ""
+  ) {
+    studentData.applicationPeriod = CURRENT_APPLICATION_PERIOD;
+  }
+
   const newStudent = await Student.create(
     studentData as CreationAttributes<Student>
   );
@@ -60,8 +69,6 @@ const createStudent = async (
 
   return studentWithoutId;
 };
-
-const CURRENT_APPLICATION_PERIOD = "2027";
 
 /**
  * Obtiene todos los estudiantes filtrados por el rol (sede) del usuario
@@ -95,15 +102,40 @@ const getAllStudents = async (
   return students.map((student) => student.toJSON());
 };
 
-const getStudentById = async (id: string): Promise<Student> => {
+const assertSchoolAccess = (student: Student, userRole?: string): void => {
+  if (!userRole || userRole.toLowerCase() === "admin") {
+    return;
+  }
+
+  const normalize = (value?: string | null) =>
+    (value ?? "")
+      .trim()
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+
+  if (normalize(student.school) !== normalize(userRole)) {
+    throw new HttpError(
+      "No tienes permiso para acceder a un estudiante de otra sede",
+      403
+    );
+  }
+};
+
+const getStudentById = async (
+  id: string,
+  userRole?: string
+): Promise<Student> => {
   const student = await Student.findByPk(id);
   if (!student) throw new HttpError("El ID de estudiante no es válido", 404);
+  assertSchoolAccess(student, userRole);
   return student;
 };
 
 const updateStudentById = async (
   id: string,
-  studentData: Partial<Student>
+  studentData: Partial<Student>,
+  userRole?: string
 ): Promise<Omit<Student, "id">> => {
   const studentToUpdate = await Student.findByPk(id);
 
@@ -111,35 +143,46 @@ const updateStudentById = async (
     throw new HttpError("No se pudo actualizar: ID inválido", 400);
   }
 
-  // Limpieza de archivos en Google Drive si se marcan como nulos
-  if (
-    studentData.studentImage === null &&
-    studentToUpdate.studentImageDriveId
-  ) {
-    await googleDriveService.deleteFile(studentToUpdate.studentImageDriveId);
-    studentData.studentImageDriveId = null;
+  assertSchoolAccess(studentToUpdate, userRole);
+
+  if (userRole && userRole.toLowerCase() !== "admin") {
+    studentData.school = studentToUpdate.school;
   }
-  if (
-    studentData.birthCertificate === null &&
-    studentToUpdate.birthCertificateDriveId
-  ) {
-    await googleDriveService.deleteFile(
-      studentToUpdate.birthCertificateDriveId
-    );
-    studentData.birthCertificateDriveId = null;
-  }
-  if (
-    studentData.studyCertificate === null &&
-    studentToUpdate.studyCertificateDriveId
-  ) {
-    await googleDriveService.deleteFile(
-      studentToUpdate.studyCertificateDriveId
-    );
-    studentData.studyCertificateDriveId = null;
-  }
-  if (studentData.linkDni === null && studentToUpdate.linkDniDriveId) {
-    await googleDriveService.deleteFile(studentToUpdate.linkDniDriveId);
-    studentData.linkDniDriveId = null;
+
+  // Limpieza de archivos en Google Drive si se marcan como nulos o se reemplazan
+  const driveFields: Array<{
+    linkKey: "studentImage" | "birthCertificate" | "studyCertificate" | "linkDni";
+    idKey:
+      | "studentImageDriveId"
+      | "birthCertificateDriveId"
+      | "studyCertificateDriveId"
+      | "linkDniDriveId";
+  }> = [
+    { linkKey: "studentImage", idKey: "studentImageDriveId" },
+    { linkKey: "birthCertificate", idKey: "birthCertificateDriveId" },
+    { linkKey: "studyCertificate", idKey: "studyCertificateDriveId" },
+    { linkKey: "linkDni", idKey: "linkDniDriveId" },
+  ];
+
+  for (const { linkKey, idKey } of driveFields) {
+    const previousDriveId = studentToUpdate[idKey];
+    const nextLink = studentData[linkKey];
+    const nextDriveId = studentData[idKey];
+
+    if (nextLink === null && previousDriveId) {
+      await googleDriveService.deleteFile(previousDriveId);
+      studentData[idKey] = null;
+    } else if (
+      nextDriveId &&
+      previousDriveId &&
+      nextDriveId !== previousDriveId
+    ) {
+      try {
+        await googleDriveService.deleteFile(previousDriveId);
+      } catch {
+        // No bloquear la actualización si falla la limpieza del archivo anterior
+      }
+    }
   }
 
   await studentToUpdate.update(studentData);
@@ -148,11 +191,28 @@ const updateStudentById = async (
   return studentWithoutId;
 };
 
-const deleteStudentById = async (id: string) => {
+const deleteStudentById = async (id: string, userRole?: string) => {
   const student = await Student.findByPk(id);
   if (!student) {
     throw new HttpError("No se encontró el estudiante para eliminar", 404);
   }
+  assertSchoolAccess(student, userRole);
+
+  const driveIds = [
+    student.studentImageDriveId,
+    student.birthCertificateDriveId,
+    student.studyCertificateDriveId,
+    student.linkDniDriveId,
+  ].filter((driveId): driveId is string => Boolean(driveId));
+
+  for (const driveId of driveIds) {
+    try {
+      await googleDriveService.deleteFile(driveId);
+    } catch {
+      // Continuamos con la eliminación del estudiante aunque un archivo en Drive falle
+    }
+  }
+
   await student.destroy();
   return { message: "Estudiante eliminado correctamente" };
 };

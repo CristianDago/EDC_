@@ -32,3 +32,17 @@ export const verifyToken = async (
     res.status(401).json({ error: "Token inválido" });
   }
 };
+
+export const requireAdmin = (
+  req: Request,
+  res: Response,
+  next: NextFunction
+) => {
+  if (req.role?.toLowerCase() !== "admin") {
+    res.status(403).json({
+      error: "Acceso denegado: se requieren permisos de administrador",
+    });
+    return;
+  }
+  next();
+};

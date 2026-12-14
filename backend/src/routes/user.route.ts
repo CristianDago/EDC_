@@ -1,10 +1,10 @@
 import { Router } from "express";
 import { userController } from "../controllers/user.controller";
-import { verifyToken } from "../middlewares/jwt.middlewares";
+import { verifyToken, requireAdmin } from "../middlewares/jwt.middlewares";
 
 const router = Router();
 
-router.use(verifyToken);
+router.use(verifyToken, requireAdmin);
 
 router.get("/", userController.getAllUsersHandler);
 

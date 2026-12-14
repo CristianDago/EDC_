@@ -1,6 +1,15 @@
 import Joi from "joi";
+import { allowedRoles } from "../interfaces/user.interface";
 
-export const allowedRolesArray = ["admin", "catcher", "editor", "visit"];
+export const allowedRolesArray: allowedRoles[] = [
+  "admin",
+  "QUINTA NORMAL",
+  "BUÍN",
+  "LA GRANJA",
+  "ÑUÑOA",
+  "PUDAHUEL",
+  "SAN MIGUEL",
+];
 
 const emailSchema = Joi.string().email().required().messages({
   "string.email": "El formato del correo electrónico es inválido.",

@@ -53,7 +53,9 @@ const StudentForm: React.FC<StudentFormProps> = ({
             label={label}
             name={name}
             type="file"
-            accept="image/*"
+            accept={
+              name === "studentImage" ? "image/*" : "image/*,application/pdf"
+            }
             onChange={(e) =>
               handleFileChange(e as React.ChangeEvent<HTMLInputElement>)
             }
