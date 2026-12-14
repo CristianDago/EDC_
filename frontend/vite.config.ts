@@ -5,7 +5,14 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      '/api': 'https://api.intranet.escuelasdelcarino.cl',
+      '/api': {
+        target: 'https://api.intranet.escuelasdelcarino.cl',
+        changeOrigin: true,
+        secure: true,
+        headers: {
+          Origin: 'https://intranet.escuelasdelcarino.cl',
+        },
+      },
     },
   },
 });

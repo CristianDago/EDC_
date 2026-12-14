@@ -34,7 +34,8 @@ export const fetchStudentsList = async (
     throw new Error("Token de autenticación no proporcionado.");
   }
 
-  const url = new URL(`${import.meta.env.VITE_API_BASE_URL}/api/students`);
+  const baseUrl = import.meta.env.VITE_API_BASE_URL || window.location.origin;
+  const url = new URL(`${baseUrl}/api/students`);
   if (applicationPeriod) {
     url.searchParams.set("applicationPeriod", applicationPeriod);
   }
